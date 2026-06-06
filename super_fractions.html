@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Les Super Fractions !</title>
+    
+    <!-- Tailwind CSS pour le style rapide, responsive et moderne -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Police 'Nunito' très lisible et adaptée aux enfants -->
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;800;900&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Nunito', sans-serif;
+            background-color: #e0f2fe;
+            background-image: radial-gradient(#bae6fd 20%, transparent 20%), radial-gradient(#bae6fd 20%, transparent 20%);
+            background-size: 40px 40px;
+            background-position: 0 0, 20px 20px;
+        }
+
+        .btn-cartoon {
+            transition: all 0.1s;
+            border-bottom-width: 6px;
+        }
+        .btn-cartoon:active:not(:disabled) {
+            border-bottom-width: 0px;
+            transform: translateY(6px);
+        }
+        .btn-cartoon:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+            border-bottom-width: 6px;
+        }
+
+        .screen { display: none; }
+        .screen.active { 
+            display: block; 
+            animation: bounceIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275); 
+        }
+
+        @keyframes bounceIn {
+            0% { opacity: 0; transform: scale(0.9); }
+            100% { opacity: 1; transform: scale(1); }
+        }
+
+        @keyframes pop {
+            0% { transform: scale(0.5); opacity: 0; }
+            80% { transform: scale(1.1); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop { animation: pop 0.4s ease-out forwards; }
+        
+        .modal-overlay {
+            background-color: rgba(15, 23, 42, 0.7);
+            backdrop-filter: blur(4px);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-4">
+
+    <!-- BOITES DE DIALOGUE PERSONNALISEES (Modales) -->
+    <div id="modal-container" class="fixed inset-0 z-50 hidden flex items-center justify-center modal-overlay p-4">
+        
+        <!-- Modal: Connexion Professeur -->
+        <div id="modal-login" class="hidden bg-white rounded-3xl shadow-2xl p-8 max-w-sm w-full border-4 border-sky-200 text-center animate-pop">
+            <div class="text-5xl mb-4">🔐</div>
+            <h3 class="text-2xl font-black text-slate-700 mb-2">Espace Professeur</h3>
+            <p id="modal-login-hint" class="text-gray-500 mb-6 font-semibold">Indice : Aucun</p>
+            <input type="password" id="modal-pin-input" placeholder="Mot de passe" 
+                   class="w-full text-center text-2xl p-3 rounded-xl border-4 border-sky-100 focus:border-sky-400 focus:outline-none mb-6 font-bold tracking-[0.3em]">
+            <div class="flex gap-3">
+                <button onclick="app.closeModal()" class="flex-1 py-3 rounded-xl font-bold text-gray-500 bg-gray-100 hover:bg-gray-200">Annuler</button>
+                <button onclick="app.verifyLogin()" class="flex-1 py-3 rounded-xl font-bold text-white bg-sky-500 hover:bg-sky-400">Valider</button>
+            </div>
+        </div>
+
+        <!-- Modal: Alerte (Erreur/Info) -->
+        <div id="modal-alert" class="hidden bg-white rounded-3xl shadow-2xl p-8 max-w-sm w-full border-4 border-amber-200 text-center animate-pop">
+            <div id="modal-alert-icon" class="text-5xl mb-4">⚠️</div>
+            <h3 id="modal-alert-title" class="text-2xl font-black text-slate-700 mb-2">Attention</h3>
+            <p id="modal-alert-message" class="text-gray-600 mb-6 font-semibold text-lg">Message</p>
+            <button onclick="app.closeModal()" class="w-full py-3 rounded-xl font-bold text-white bg-amber-400 hover:bg-amber-300">Compris</button>
+        </div>
+
+        <!-- Modal: Confirmation (Effacer scores) -->
+        <div id="modal-confirm" class="hidden bg-white rounded-3xl shadow-2xl p-8 max-w-sm w-full border-4 border-red-200 text-center animate-pop">
+            <div class="text-5xl mb-4">🗑️</div>
+            <h3 id="modal-confirm-title" class="text-2xl font-black text-red-600 mb-2">Confirmation</h3>
+            <p id="modal-confirm-message" class="text-gray-600 mb-6 font-semibold text-lg">Êtes-vous sûr ?</p>
+            <div class="flex gap-3">
+                <button onclick="app.closeModal()" class="flex-1 py-3 rounded-xl font-bold text-gray-500 bg-gray-100 hover:bg-gray-200">Annuler</button>
+                <button id="modal-confirm-btn" class="flex-1 py-3 rounded-xl font-bold text-white bg-red-500 hover:bg-red-400">Oui, effacer</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Conteneur principal -->
+    <main class="bg-white rounded-[2rem] shadow-2xl p-6 md:p-10 w-full max-w-2xl border-4 border-white ring-4 ring-sky-200 relative overflow-hidden">
+        
+        <!-- ECRAN DE CONFIGURATION INITIALE -->
+        <section id="screen-setup" class="screen text-center">
+            <div class="text-6xl mb-4">👩‍🏫⚙️</div>
+            <h1 class="text-3xl font-black text-slate-700 mb-4">Bienvenue !</h1>
+            <p class="text-gray-600 font-semibold mb-6">
+                C'est la première fois que vous lancez l'application.<br>
+                Veuillez créer un mot de passe pour l'espace professeur.
+            </p>
+            <div class="max-w-xs mx-auto mb-4 text-left">
+                <label class="block text-slate-700 font-bold mb-2">Votre mot de passe :</label>
+                <input type="text" id="setup-pin" placeholder="Ex: 07101995" 
+                       class="w-full text-xl p-3 rounded-xl border-4 border-slate-200 focus:border-sky-400 focus:outline-none mb-4 font-bold text-center">
+                <label class="block text-slate-700 font-bold mb-2">Un indice (optionnel) :</label>
+                <input type="text" id="setup-hint" placeholder="Ex: Toi" 
+                       class="w-full text-xl p-3 rounded-xl border-4 border-slate-200 focus:border-sky-400 focus:outline-none mb-6 font-bold text-center">
+            </div>
+            <button onclick="app.saveTeacherSetup()" class="btn-cartoon bg-sky-500 hover:bg-sky-400 text-white border-sky-600 font-black text-xl py-3 px-8 rounded-full">
+                Enregistrer et Démarrer 🚀
+            </button>
+        </section>
+
+        <!-- ECRAN D'ACCUEIL -->
+        <section id="screen-home" class="screen text-center">
+            <div class="text-6xl mb-4">🚀🍕🍫</div>
+            <h1 class="text-4xl md:text-5xl font-black text-sky-600 mb-6 drop-shadow-sm">
+                Mission Fractions !
+            </h1>
+            <p class="text-xl text-gray-600 font-semibold mb-8">
+                Prêt(e) à devenir un super-héros des mathématiques ?
+            </p>
+            <div class="max-w-xs mx-auto mb-8">
+                <label for="studentName" class="block text-left text-sky-800 font-bold mb-2">Comment t'appelles-tu ?</label>
+                <input type="text" id="studentName" placeholder="Ton prénom ici..." 
+                       class="w-full text-2xl p-4 rounded-2xl border-4 border-sky-100 focus:border-sky-400 focus:outline-none text-center font-bold text-gray-700 shadow-inner">
+            </div>
+            <h3 class="text-xl font-bold text-sky-700 mb-4">Choisis ton niveau :</h3>
+            <div class="flex flex-col sm:flex-row gap-3 justify-center mb-8 max-w-md mx-auto">
+                <button onclick="app.startQuiz('Facile')" class="btn-cartoon bg-emerald-400 hover:bg-emerald-300 text-emerald-900 border-emerald-500 font-black text-xl py-3 px-4 rounded-2xl w-full">Facile 🌱</button>
+                <button onclick="app.startQuiz('Normal')" class="btn-cartoon bg-amber-400 hover:bg-amber-300 text-amber-900 border-amber-500 font-black text-xl py-3 px-4 rounded-2xl w-full">Normal ⭐</button>
+                <button onclick="app.startQuiz('Difficile')" class="btn-cartoon bg-red-400 hover:bg-red-300 text-red-900 border-red-500 font-black text-xl py-3 px-4 rounded-2xl w-full">Difficile 🔥</button>
+            </div>
+            <div class="mt-12 text-right">
+                <button onclick="app.showTeacherLogin()" class="text-sky-300 hover:text-sky-500 text-sm font-bold flex items-center justify-end gap-1 ml-auto">
+                    <span>🔒 Espace Professeur</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- ECRAN DU QUIZ -->
+        <section id="screen-quiz" class="screen">
+            <div class="flex justify-between items-center mb-6">
+                <span id="question-counter" class="text-sky-500 font-bold text-lg bg-sky-50 px-4 py-2 rounded-full border-2 border-sky-100">
+                    Question 1 / 10
+                </span>
+                <span class="text-amber-500 font-black text-xl flex items-center gap-1">
+                    <span id="score-display">0</span> ⭐
+                </span>
+            </div>
+            <h2 id="question-text" class="text-2xl md:text-3xl font-black text-slate-700 text-center mb-4 leading-tight"></h2>
+            <div id="visual-container" class="min-h-[120px] flex items-center justify-center mb-8"></div>
+            <div id="options-container" class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6"></div>
+            <div id="feedback-container" class="hidden mt-6 p-6 rounded-2xl text-center border-4">
+                <div id="feedback-icon" class="text-5xl mb-2"></div>
+                <h3 id="feedback-title" class="text-2xl font-black mb-2"></h3>
+                <p id="feedback-text" class="text-xl font-semibold mb-4"></p>
+                <button id="next-btn" onclick="app.nextQuestion()" class="btn-cartoon bg-sky-500 hover:bg-sky-400 text-white border-sky-600 font-black text-xl py-3 px-8 rounded-full w-full sm:w-auto">
+                    Question suivante ➡️
+                </button>
+            </div>
+        </section>
+
+        <!-- ECRAN DE FIN -->
+        <section id="screen-end" class="screen text-center py-10">
+            <div id="end-emoji" class="text-7xl mb-6">🏆</div>
+            <h1 class="text-4xl font-black text-sky-600 mb-4">Mission accomplie !</h1>
+            <h2 id="end-message" class="text-2xl text-gray-700 font-bold mb-8">
+                Bravo <span id="end-name" class="text-amber-500"></span> !
+            </h2>
+            <div class="bg-amber-50 border-4 border-amber-200 rounded-3xl p-8 max-w-sm mx-auto mb-8 relative">
+                <p class="text-gray-500 font-bold text-lg mb-2">Ton score final :</p>
+                <p class="text-6xl font-black text-amber-500">
+                    <span id="final-score">10</span> <span class="text-4xl text-amber-300">/ <span id="final-total">10</span></span>
+                </p>
+            </div>
+            <button onclick="app.goHome()" class="btn-cartoon bg-emerald-400 hover:bg-emerald-300 text-emerald-900 border-emerald-500 font-black text-xl py-4 px-10 rounded-full">
+                🏠 Retour à l'accueil
+            </button>
+        </section>
+
+        <!-- ECRAN PROFESSEUR -->
+        <section id="screen-teacher" class="screen">
+            <div class="flex justify-between items-center mb-8 border-b-2 border-gray-100 pb-4">
+                <h1 class="text-3xl font-black text-slate-700">👩‍🏫 Espace Professeur</h1>
+                <button onclick="app.goHome()" class="text-gray-400 hover:text-gray-600 font-bold text-xl">✖</button>
+            </div>
+            <div class="bg-gray-50 rounded-xl p-4 mb-6 border-2 border-gray-100 max-h-64 overflow-y-auto">
+                <table class="w-full text-left">
+                    <thead>
+                        <tr class="text-gray-400 uppercase text-sm border-b-2 border-gray-200">
+                            <th class="pb-2">Élève</th>
+                            <th class="pb-2">Niveau</th>
+                            <th class="pb-2">Date</th>
+                            <th class="pb-2 text-right">Score</th>
+                        </tr>
+                    </thead>
+                    <tbody id="student-scores-list" class="text-gray-700 font-semibold"></tbody>
+                </table>
+                <div id="no-data-msg" class="text-center text-gray-400 py-6 font-bold hidden">
+                    Aucun score enregistré pour le moment.
+                </div>
+            </div>
+            <div class="flex flex-col sm:flex-row gap-3 justify-between">
+                <div class="flex gap-3">
+                    <button onclick="app.clearScores()" class="btn-cartoon bg-red-400 hover:bg-red-300 text-white border-red-500 font-bold py-2 px-4 rounded-xl flex-1 sm:flex-none text-center">
+                        🗑️ Effacer
+                    </button>
+                    <button onclick="app.exportToCSV()" class="btn-cartoon bg-emerald-400 hover:bg-emerald-300 text-white border-emerald-500 font-bold py-2 px-4 rounded-xl flex-1 sm:flex-none text-center">
+                        ⬇️ Exporter CSV
+                    </button>
+                </div>
+                <button onclick="app.goHome()" class="btn-cartoon bg-slate-300 hover:bg-slate-200 text-slate-700 border-slate-400 font-bold py-2 px-6 rounded-xl mt-3 sm:mt-0">
+                    Retour
+                </button>
+            </div>
+        </section>
+    </main>
+
+    <!-- CODE JAVASCRIPT COMPLET -->
+    <script>
+        /* =========================================================================
+           GALERIE DES 100 QUESTIONS UNIQUES (Zéro doublon)
+           ========================================================================= */
+        const masterQuestions = [
+            // --- 10 Questions sur les Demis (1/2) ---
+            { text: "Quelle fraction représente la partie coloriée ?", num: 1, den: 2, options: ["1/2", "1/3", "1/4"], answer: "1/2", hint: "La forme est coupée en 2, on a colorié 1 part." },
+            { text: "Trouve la bonne fraction :", num: 1, den: 2, options: ["1/4", "1/2", "1/6"], answer: "1/2", hint: "1 part sur 2 est coloriée." },
+            { text: "Identifie la fraction coloriée :", num: 1, den: 2, options: ["1/2", "1/8", "1/4"], answer: "1/2", hint: "La moitié de la forme est coloriée !" },
+            { text: "Je partage ma pomme en 2 parts égales. Quelle fraction représente une part ?", visualType: "text", options: ["1/2", "1/4", "1/3"], answer: "1/2", hint: "Partager en 2, c'est faire des demis (1/2)." },
+            { text: "Un demi, comment l'écrit-on en fraction ?", visualType: "text", options: ["1/3", "1/2", "1/5"], answer: "1/2", hint: "Un demi, c'est une part sur deux." },
+            { text: "La moitié d'un gâteau s'écrit en mathématiques :", visualType: "text", options: ["1/2", "1/4", "2/1"], answer: "1/2", hint: "La moitié, c'est couper en 2 parts égales." },
+            { text: "Regarde bien : quelle est cette fraction ?", num: 1, den: 2, options: ["1/5", "1/3", "1/2"], answer: "1/2", hint: "Compte le nombre total de morceaux." },
+            { text: "Si on est deux pour partager un jeu de cartes, chacun aura :", visualType: "text", options: ["1/4", "1/2", "1/3"], answer: "1/2", hint: "Partager en 2, c'est avoir 1/2." },
+            { text: "Combien représente la case en couleur ?", num: 1, den: 2, options: ["1/2", "1/4", "1/10"], answer: "1/2", hint: "Une case colorée sur deux au total." },
+            { text: "Choisis la réponse correspondante à l'image :", num: 1, den: 2, options: ["1/8", "1/6", "1/2"], answer: "1/2", hint: "C'est 1 part sur 2." },
+
+            // --- 10 Questions sur les Tiers (1/3) ---
+            { text: "Quelle fraction vois-tu ici ?", num: 1, den: 3, options: ["1/3", "1/6", "1/8"], answer: "1/3", hint: "Compte le nombre de cases total : il y en a 3." },
+            { text: "Combien de parts sont coloriées ?", num: 1, den: 3, options: ["1/2", "1/3", "1/4"], answer: "1/3", hint: "C'est un tiers ! La forme est coupée en 3." },
+            { text: "Je donne 1 part de mon gâteau coupé en 3. Quelle fraction est-ce ?", visualType: "text", options: ["1/2", "1/3", "1/5"], answer: "1/3", hint: "Une part parmi trois, c'est un tiers (1/3)." },
+            { text: "Un tiers de la tablette de chocolat, c'est :", visualType: "text", options: ["1/4", "1/2", "1/3"], answer: "1/3", hint: "Un tiers, c'est 1 part sur 3." },
+            { text: "Léo, Mia et Tom se partagent une pizza en 3. Part de chacun :", visualType: "text", options: ["1/3", "1/4", "1/2"], answer: "1/3", hint: "3 enfants = pizza coupée en tiers." },
+            { text: "Trouve la fraction juste :", num: 1, den: 3, options: ["1/4", "1/3", "1/5"], answer: "1/3", hint: "Il y a 3 parts égales." },
+            { text: "Quelle est la part en couleur ?", num: 1, den: 3, options: ["1/3", "1/2", "1/6"], answer: "1/3", hint: "C'est un tiers." },
+            { text: "J'ai coupé ma feuille en 3. Une bande vaut :", visualType: "text", options: ["1/3", "1/8", "1/2"], answer: "1/3", hint: "C'est 1/3." },
+            { text: "Sélectionne la fraction exacte :", num: 1, den: 3, options: ["1/3", "1/4", "1/8"], answer: "1/3", hint: "Regarde le nombre de morceaux." },
+            { text: "Un tiers s'écrit avec quel chiffre en bas ?", visualType: "text", options: ["3/1", "1/3", "1/4"], answer: "1/3", hint: "Le 3 va au dénominateur." },
+
+            // --- 10 Questions sur les Quarts (1/4) ---
+            { text: "Trouve la bonne fraction :", num: 1, den: 4, options: ["1/2", "1/3", "1/4"], answer: "1/4", hint: "C'est un quart ! Il y a 4 parts en tout." },
+            { text: "Je plie ma feuille de papier en 4. Une part représente :", visualType: "text", options: ["1/2", "1/8", "1/4"], answer: "1/4", hint: "Plier en 4 fait apparaître des quarts (1/4)." },
+            { text: "Quelle est cette fraction ?", num: 1, den: 4, options: ["1/5", "1/4", "1/8"], answer: "1/4", hint: "Compte bien les 4 parts égales." },
+            { text: "Un quart s'écrit :", visualType: "text", options: ["1/4", "1/2", "1/14"], answer: "1/4", hint: "Un quart, c'est le chiffre 4 en bas." },
+            { text: "Quelle fraction du dessin est en couleur ?", num: 1, den: 4, options: ["1/4", "1/6", "1/3"], answer: "1/4", hint: "1 part coloriée sur 4 parts en tout." },
+            { text: "Quatre amis mangent un gâteau. La part d'un ami est de :", visualType: "text", options: ["1/3", "1/4", "1/5"], answer: "1/4", hint: "4 amis = 4 parts, donc 1/4." },
+            { text: "Indique la fraction illustrée :", num: 1, den: 4, options: ["1/4", "1/8", "1/2"], answer: "1/4", hint: "C'est un quart." },
+            { text: "Le quart d'une heure s'écrit avec la fraction :", visualType: "text", options: ["1/2", "1/4", "1/60"], answer: "1/4", hint: "Un quart, c'est 1/4." },
+            { text: "Choisis la bonne réponse :", num: 1, den: 4, options: ["1/4", "1/5", "1/10"], answer: "1/4", hint: "Compte les quatre cases." },
+            { text: "La case colorée représente :", num: 1, den: 4, options: ["1/3", "1/4", "1/8"], answer: "1/4", hint: "C'est 1 morceau sur 4." },
+
+            // --- 10 Questions sur les Cinquièmes (1/5) ---
+            { text: "Quelle est cette fraction ?", num: 1, den: 5, options: ["1/4", "1/5", "1/6"], answer: "1/5", hint: "Compte bien toutes les cases ! Il y en a 5." },
+            { text: "Je coupe ma ficelle en 5 morceaux. Un morceau, c'est :", visualType: "text", options: ["1/5", "1/6", "1/2"], answer: "1/5", hint: "Un morceau sur cinq s'écrit 1/5." },
+            { text: "Trouve la fraction correspondante :", num: 1, den: 5, options: ["1/3", "1/5", "1/8"], answer: "1/5", hint: "Il y a 5 parties en tout." },
+            { text: "Une part sur cinq s'écrit :", visualType: "text", options: ["1/15", "1/5", "1/4"], answer: "1/5", hint: "Le nombre total de parts (5) va en bas." },
+            { text: "Identifie la fraction :", num: 1, den: 5, options: ["1/5", "1/10", "1/2"], answer: "1/5", hint: "C'est un cinquième (1/5)." },
+            { text: "Combien représente cette zone colorée ?", num: 1, den: 5, options: ["1/4", "1/5", "1/8"], answer: "1/5", hint: "1 sur 5." },
+            { text: "Un cinquième s'écrit :", visualType: "text", options: ["1/5", "5/1", "1/6"], answer: "1/5", hint: "1/5." },
+            { text: "Choisis la bonne fraction :", num: 1, den: 5, options: ["1/10", "1/5", "1/12"], answer: "1/5", hint: "5 parties égales." },
+            { text: "Si j'ai 5 bonbons et j'en mange 1. Quelle fraction est mangée ?", visualType: "text", options: ["1/5", "1/4", "1/6"], answer: "1/5", hint: "1 bonbon sur 5." },
+            { text: "Quelle fraction est dessinée ici ?", num: 1, den: 5, options: ["1/6", "1/5", "1/3"], answer: "1/5", hint: "Cinq parts au total." },
+
+            // --- 10 Questions sur les Sixièmes (1/6) ---
+            { text: "Quelle fraction de la forme est en couleur ?", num: 1, den: 6, options: ["1/5", "1/6", "1/8"], answer: "1/6", hint: "C'est 1 part sur 6 en tout, donc 1/6." },
+            { text: "Si on est 6 à se partager un gâteau, chacun a :", visualType: "text", options: ["1/4", "1/6", "1/8"], answer: "1/6", hint: "6 personnes = gâteau coupé en 6." },
+            { text: "Regarde le dessin et trouve la fraction :", num: 1, den: 6, options: ["1/6", "1/12", "1/3"], answer: "1/6", hint: "Compte chaque petit morceau : il y en a 6." },
+            { text: "Un sixième s'écrit :", visualType: "text", options: ["1/16", "1/6", "1/5"], answer: "1/6", hint: "Le 6 se place en bas de la fraction." },
+            { text: "Choisis la bonne réponse :", num: 1, den: 6, options: ["1/4", "1/8", "1/6"], answer: "1/6", hint: "Il s'agit de la fraction 1/6." },
+            { text: "Quelle est cette belle fraction ?", num: 1, den: 6, options: ["1/6", "1/7", "1/5"], answer: "1/6", hint: "Six parts égales." },
+            { text: "Un œuf dans une boîte de 6 représente :", visualType: "text", options: ["1/12", "1/6", "1/8"], answer: "1/6", hint: "1 œuf sur 6." },
+            { text: "La fraction affichée est :", num: 1, den: 6, options: ["1/2", "1/6", "1/10"], answer: "1/6", hint: "C'est un sixième." },
+            { text: "Combien vaut cette part ?", num: 1, den: 6, options: ["1/6", "1/16", "1/3"], answer: "1/6", hint: "1 part sur 6." },
+            { text: "Quelle est la valeur de la case coloriée ?", num: 1, den: 6, options: ["1/8", "1/6", "1/4"], answer: "1/6", hint: "1/6." },
+
+            // --- 10 Questions sur les Huitièmes (1/8) ---
+            { text: "Identifie la fraction :", num: 1, den: 8, options: ["1/6", "1/8", "1/10"], answer: "1/8", hint: "Il y a 8 petites parts égales, c'est 1/8." },
+            { text: "J'ai mangé un huitième de la pizza. Ça s'écrit :", visualType: "text", options: ["1/8", "1/18", "1/4"], answer: "1/8", hint: "Un huitième, c'est le nombre 8 au dénominateur." },
+            { text: "Combien représente la case coloriée ?", num: 1, den: 8, options: ["1/8", "1/12", "1/10"], answer: "1/8", hint: "Il y a 8 cases au total." },
+            { text: "Je plie ma feuille en 8. Une petite case représente :", visualType: "text", options: ["1/4", "1/6", "1/8"], answer: "1/8", hint: "Une case parmi 8, c'est 1/8." },
+            { text: "Quelle fraction est dessinée ?", num: 1, den: 8, options: ["1/8", "1/16", "1/4"], answer: "1/8", hint: "1 part colorée sur 8 au total." },
+            { text: "Une part de cette tarte coupée en 8 vaut :", num: 1, den: 8, options: ["1/10", "1/8", "1/6"], answer: "1/8", hint: "Un huitième." },
+            { text: "Trouve la bonne valeur :", num: 1, den: 8, options: ["1/8", "1/4", "1/12"], answer: "1/8", hint: "Huit parts égales." },
+            { text: "Un morceau sur huit s'écrit :", visualType: "text", options: ["1/18", "1/8", "8/1"], answer: "1/8", hint: "1 en haut, 8 en bas." },
+            { text: "Quelle est la fraction exacte ?", num: 1, den: 8, options: ["1/8", "1/16", "1/2"], answer: "1/8", hint: "1/8." },
+            { text: "Que représente la zone vive ?", num: 1, den: 8, options: ["1/8", "1/6", "1/10"], answer: "1/8", hint: "Un huitième." },
+
+            // --- 10 Questions sur les Dixièmes (1/10) ---
+            { text: "J'ai une barre de 10 carrés. J'en prends 1. C'est :", num: 1, den: 10, options: ["1/8", "1/10", "1/12"], answer: "1/10", hint: "1 part sur 10 s'écrit 1/10." },
+            { text: "Un dixième s'écrit :", visualType: "text", options: ["1/10", "1/100", "1/2"], answer: "1/10", hint: "Le mot dixième vient de dix (10)." },
+            { text: "Trouve la fraction représentée :", num: 1, den: 10, options: ["1/12", "1/5", "1/10"], answer: "1/10", hint: "Compte bien ! Il y a exactement 10 parts." },
+            { text: "Sur 10 bonbons, j'en mange 1. Quelle fraction j'ai mangée ?", visualType: "text", options: ["1/8", "1/10", "1/5"], answer: "1/10", hint: "1 bonbon sur 10, c'est un dixième." },
+            { text: "Identifie la fraction :", num: 1, den: 10, options: ["1/10", "1/20", "1/8"], answer: "1/10", hint: "C'est 1/10 car il y a 10 morceaux." },
+            { text: "Que vaut la part colorée ?", num: 1, den: 10, options: ["1/10", "1/12", "1/16"], answer: "1/10", hint: "Dix morceaux." },
+            { text: "Une place de parking sur une rangée de 10 vaut :", visualType: "text", options: ["1/10", "1/1", "1/100"], answer: "1/10", hint: "1/10." },
+            { text: "La fraction illustrée ici est :", num: 1, den: 10, options: ["1/5", "1/10", "1/8"], answer: "1/10", hint: "C'est un dixième." },
+            { text: "Choisis la réponse correcte :", num: 1, den: 10, options: ["1/10", "1/100", "1/12"], answer: "1/10", hint: "1/10." },
+            { text: "Un morceau sur dix :", num: 1, den: 10, options: ["1/8", "1/20", "1/10"], answer: "1/10", hint: "1/10." },
+
+            // --- 10 Questions sur les Douzièmes (1/12) ---
+            { text: "Si je mange un carré de cette tablette de 12, c'est :", num: 1, den: 12, options: ["1/10", "1/12", "1/16"], answer: "1/12", hint: "Un carré parmi 12, ça s'écrit 1/12." },
+            { text: "L'année a 12 mois. Un mois représente quelle fraction de l'année ?", visualType: "text", options: ["1/10", "1/12", "1/4"], answer: "1/12", hint: "Un mois sur 12 s'écrit 1/12." },
+            { text: "Quelle est cette fraction ?", num: 1, den: 12, options: ["1/12", "1/14", "1/10"], answer: "1/12", hint: "Prends le temps de compter : il y a 12 cases." },
+            { text: "Un douzième s'écrit :", visualType: "text", options: ["1/2", "1/12", "1/20"], answer: "1/12", hint: "Le nombre 12 va en bas." },
+            { text: "Trouve la bonne réponse :", num: 1, den: 12, options: ["1/8", "1/12", "1/16"], answer: "1/12", hint: "C'est 1/12." },
+            { text: "Identifie la part coloriée :", num: 1, den: 12, options: ["1/12", "1/24", "1/10"], answer: "1/12", hint: "Douze morceaux en tout." },
+            { text: "Une heure sur les 12 heures du cadran d'une montre :", visualType: "text", options: ["1/12", "1/60", "1/24"], answer: "1/12", hint: "1/12." },
+            { text: "Choisis la fraction dessinée :", num: 1, den: 12, options: ["1/10", "1/12", "1/14"], answer: "1/12", hint: "1/12." },
+            { text: "Quelle est la valeur de la case ?", num: 1, den: 12, options: ["1/12", "1/16", "1/8"], answer: "1/12", hint: "Un douzième." },
+            { text: "Combien vaut ce petit carré ?", num: 1, den: 12, options: ["1/6", "1/10", "1/12"], answer: "1/12", hint: "1/12." },
+
+            // --- 10 Questions sur les Seizièmes (1/16) ---
+            { text: "Trouve la fraction coloriée :", num: 1, den: 16, options: ["1/12", "1/14", "1/16"], answer: "1/16", hint: "Il y a 16 cases en tout ! C'est 1/16." },
+            { text: "Une pizza est coupée en 16. Je prends une part :", visualType: "text", options: ["1/8", "1/16", "1/12"], answer: "1/16", hint: "C'est un seizième (1/16)." },
+            { text: "Quelle fraction vois-tu ?", num: 1, den: 16, options: ["1/16", "1/20", "1/10"], answer: "1/16", hint: "Il y a 16 toutes petites parts." },
+            { text: "Un seizième s'écrit :", visualType: "text", options: ["1/16", "1/6", "1/60"], answer: "1/16", hint: "Le nombre 16 se place en dessous de la barre." },
+            { text: "Combien vaut ce petit carré ?", num: 1, den: 16, options: ["1/8", "1/12", "1/16"], answer: "1/16", hint: "La forme a 16 carrés. C'est 1/16." },
+            { text: "Identifie la minuscule part :", num: 1, den: 16, options: ["1/16", "1/18", "1/14"], answer: "1/16", hint: "1/16." },
+            { text: "Si on partage un gâteau entre 16 personnes :", visualType: "text", options: ["1/16", "1/8", "1/4"], answer: "1/16", hint: "Chacun a 1/16." },
+            { text: "Choisis la bonne réponse :", num: 1, den: 16, options: ["1/10", "1/12", "1/16"], answer: "1/16", hint: "Seize parties." },
+            { text: "Quelle est cette fraction ?", num: 1, den: 16, options: ["1/16", "1/8", "1/32"], answer: "1/16", hint: "1/16." },
+            { text: "La case représente :", num: 1, den: 16, options: ["1/14", "1/16", "1/20"], answer: "1/16", hint: "Un seizième." },
+
+            // --- 10 Questions BONUS Multiples (Ex: 2/3, 3/4...) ---
+            { text: "Quelle fraction représente la partie coloriée ?", num: 2, den: 3, options: ["1/3", "2/3", "3/4"], answer: "2/3", hint: "Il y a 3 parts, et 2 sont en couleur (2/3)." },
+            { text: "Trouve la bonne fraction :", num: 3, den: 4, options: ["1/4", "3/4", "2/4"], answer: "3/4", hint: "Il y a 4 parts en tout, et 3 sont coloriées." },
+            { text: "Identifie la fraction :", num: 2, den: 4, options: ["1/4", "3/4", "2/4"], answer: "2/4", hint: "2 parts sur 4." },
+            { text: "Quelle est la fraction affichée ?", num: 2, den: 5, options: ["1/5", "2/5", "3/5"], answer: "2/5", hint: "Deux cinquièmes (2/5)." },
+            { text: "Regarde bien l'image :", num: 3, den: 5, options: ["3/5", "4/5", "1/5"], answer: "3/5", hint: "Trois parts sur 5." },
+            { text: "Combien de parts sont coloriées ?", num: 4, den: 5, options: ["4/5", "1/5", "3/5"], answer: "4/5", hint: "Quatre cinquièmes." },
+            { text: "Choisis la bonne réponse :", num: 2, den: 6, options: ["1/6", "2/6", "3/6"], answer: "2/6", hint: "2 morceaux sur 6." },
+            { text: "Quelle est cette fraction ?", num: 5, den: 6, options: ["5/6", "1/6", "4/6"], answer: "5/6", hint: "Cinq sixièmes (5/6)." },
+            { text: "Trouve la fraction :", num: 3, den: 8, options: ["1/8", "3/8", "5/8"], answer: "3/8", hint: "3 parts sur 8." },
+            { text: "Que représente la zone coloriée ?", num: 5, den: 8, options: ["5/8", "3/8", "7/8"], answer: "5/8", hint: "Cinq huitièmes (5/8)." }
+        ];
+
+        // Moteur de l'application
+        const app = {
+            studentName: "",
+            currentQuestionIndex: 0,
+            score: 0,
+            sessionQuestions: [], // Stockera les 10 questions tirées au sort
+
+            // Initialisation
+            init() {
+                const savedPin = localStorage.getItem('fractionAppPin_CE1');
+                if (!savedPin) {
+                    this.showScreen('screen-setup');
+                } else {
+                    this.showScreen('screen-home');
+                    setTimeout(() => { document.getElementById('studentName').focus(); }, 100);
+                }
+                
+                document.getElementById('modal-pin-input').addEventListener('keypress', (e) => {
+                    if (e.key === 'Enter') this.verifyLogin();
+                });
+            },
+
+            // Enregistrer la configuration du professeur
+            saveTeacherSetup() {
+                const pin = document.getElementById('setup-pin').value.trim();
+                const hint = document.getElementById('setup-hint').value.trim() || "Aucun";
+                
+                if(pin.length < 4) {
+                    this.customAlert("Attention", "Le mot de passe doit faire au moins 4 caractères.");
+                    return;
+                }
+                
+                localStorage.setItem('fractionAppPin_CE1', pin);
+                localStorage.setItem('fractionAppHint_CE1', hint);
+                this.showScreen('screen-home');
+            },
+
+            // Navigation
+            showScreen(screenId) {
+                document.querySelectorAll('.screen').forEach(el => el.classList.remove('active'));
+                document.getElementById(screenId).classList.add('active');
+            },
+
+            goHome() {
+                this.showScreen('screen-home');
+                document.getElementById('studentName').value = "";
+            },
+
+            // Démarrer le quiz
+            startQuiz(difficulty) {
+                const nameInput = document.getElementById('studentName').value.trim();
+                if (!nameInput) {
+                    this.customAlert("Attention", "S'il te plaît, écris ton prénom pour commencer !");
+                    return;
+                }
+                this.studentName = nameInput;
+                this.currentQuestionIndex = 0;
+                this.score = 0;
+                this.currentDifficulty = difficulty;
+                
+                let questionsPool = [];
+                if (difficulty === 'Facile') {
+                    questionsPool = masterQuestions.filter(q => q.den <= 4);
+                } else if (difficulty === 'Normal') {
+                    questionsPool = masterQuestions.filter(q => q.den <= 8);
+                } else if (difficulty === 'Difficile') {
+                    questionsPool = masterQuestions.filter(q => q.den >= 5);
+                }
+                
+                /* NOUVEAU MELANGEUR (Algorithme Fisher-Yates) : 100% aléatoire, Zéro doublon garanti */
+                for (let i = questionsPool.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [questionsPool[i], questionsPool[j]] = [questionsPool[j], questionsPool[i]];
+                }
+                
+                // On prend exactement les 10 premières après le mélange parfait
+                this.sessionQuestions = questionsPool.slice(0, 10);
+                
+                this.updateScoreDisplay();
+                this.renderQuestion();
+                this.showScreen('screen-quiz');
+            },
+
+            // Générateur SVG (Tablette)
+            generateFractionVisual(num, den) {
+                const width = 400;
+                const height = 80;
+                const gap = 6;
+                const blockWidth = (width - (gap * (den - 1))) / den;
+                let svg = `<svg viewBox="0 0 ${width} ${height}" class="w-full max-w-[300px] sm:max-w-md mx-auto drop-shadow-md">`;
+                
+                for (let i = 0; i < den; i++) {
+                    const x = i * (blockWidth + gap);
+                    const isFilled = i < num;
+                    const fill = isFilled ? '#fb923c' : '#f3f4f6'; 
+                    const stroke = isFilled ? '#ea580c' : '#d1d5db';
+                    svg += `<rect x="${x}" y="2" width="${blockWidth}" height="${height-4}" rx="6" fill="${fill}" stroke="${stroke}" stroke-width="4" />`;
+                }
+                svg += `</svg>`;
+                return svg;
+            },
+
+            // Générateur SVG (Camembert)
+            generatePieVisual(num, den) {
+                const size = 100;
+                const radius = 45;
+                const cx = 50;
+                const cy = 50;
+                let svg = `<svg viewBox="0 0 ${size} ${size}" class="w-full max-w-[200px] sm:max-w-[250px] mx-auto drop-shadow-md" style="transform: rotate(-90deg)">`;
+                svg += `<circle cx="${cx}" cy="${cy}" r="${radius}" fill="#f3f4f6" stroke="#d1d5db" stroke-width="2"/>`;
+
+                if (num === den) {
+                    svg += `<circle cx="${cx}" cy="${cy}" r="${radius}" fill="#fb923c" stroke="#ea580c" stroke-width="2"/>`;
+                } else {
+                    let cumulativePercent = 0;
+                    for (let i = 0; i < den; i++) {
+                        const percent = 1 / den;
+                        const startAngle = cumulativePercent * 2 * Math.PI;
+                        cumulativePercent += percent;
+                        const endAngle = cumulativePercent * 2 * Math.PI;
+                        
+                        const startX = cx + radius * Math.cos(startAngle);
+                        const startY = cy + radius * Math.sin(startAngle);
+                        const endX = cx + radius * Math.cos(endAngle);
+                        const endY = cy + radius * Math.sin(endAngle);
+                        
+                        const largeArcFlag = percent > 0.5 ? 1 : 0;
+                        const isFilled = i < num;
+                        const fill = isFilled ? '#fb923c' : 'transparent';
+                        const strokeColor = isFilled ? '#ea580c' : '#d1d5db';
+                        const pathData = `M ${cx} ${cy} L ${startX} ${startY} A ${radius} ${radius} 0 ${largeArcFlag} 1 ${endX} ${endY} Z`;
+                        
+                        svg += `<path d="${pathData}" fill="${fill}" stroke="${strokeColor}" stroke-width="2" />`;
+                    }
+                }
+                svg += `</svg>`;
+                return svg;
+            },
+
+            // Formatage vertical des fractions
+            formatFractionHTML(str, isSmall = false) {
+                if (!str.includes('/')) return str;
+                const [num, den] = str.split('/');
+                const borderWidth = isSmall ? 'border-b-2' : 'border-b-[4px]';
+                const paddingBottom = isSmall ? 'pb-0' : 'pb-1';
+                const paddingTop = isSmall ? 'pt-0.5' : 'pt-1';
+                return `<span class="inline-flex flex-col items-center justify-center align-middle mx-1 px-1" style="vertical-align: middle;">
+                    <span class="${borderWidth} border-current w-full text-center ${paddingBottom} leading-none">${num}</span>
+                    <span class="w-full text-center ${paddingTop} leading-none">${den}</span>
+                </span>`;
+            },
+
+            formatTextWithFractions(text) {
+                return text.replace(/(\d+)\/(\d+)/g, (match) => {
+                    return this.formatFractionHTML(match, true);
+                });
+            },
+
+            // Afficher la question courante
+            renderQuestion() {
+                const q = this.sessionQuestions[this.currentQuestionIndex];
+                
+                document.getElementById('feedback-container').classList.add('hidden');
+                document.getElementById('feedback-container').classList.remove('animate-pop');
+                
+                document.getElementById('question-counter').innerText = `Question ${this.currentQuestionIndex + 1} / ${this.sessionQuestions.length}`;
+                document.getElementById('question-text').innerHTML = this.formatTextWithFractions(q.text);
+                
+                const visualContainer = document.getElementById('visual-container');
+                if (q.visualType === "text") {
+                    visualContainer.innerHTML = `<div class="text-6xl animate-bounce mt-4">🤔🍰</div>`;
+                } else {
+                    const isPieChart = Math.random() > 0.5;
+                    if (isPieChart) {
+                        visualContainer.innerHTML = this.generatePieVisual(q.num, q.den);
+                    } else {
+                        visualContainer.innerHTML = this.generateFractionVisual(q.num, q.den);
+                    }
+                }
+
+                const optionsContainer = document.getElementById('options-container');
+                optionsContainer.innerHTML = '';
+                
+                const shuffledOptions = [...q.options].sort(() => Math.random() - 0.5);
+
+                shuffledOptions.forEach(opt => {
+                    const btn = document.createElement('button');
+                    btn.className = "btn-cartoon bg-sky-100 hover:bg-sky-200 text-sky-800 border-sky-300 border-4 font-black text-4xl py-4 px-6 rounded-2xl shadow-sm flex items-center justify-center min-h-[110px]";
+                    btn.innerHTML = this.formatFractionHTML(opt); 
+                    btn.dataset.value = opt; 
+                    btn.onclick = () => this.checkAnswer(opt, btn);
+                    optionsContainer.appendChild(btn);
+                });
+            },
+
+            // Vérifier la réponse
+            checkAnswer(selectedOption, btnElement) {
+                const q = this.sessionQuestions[this.currentQuestionIndex];
+                const isCorrect = (selectedOption === q.answer);
+                
+                const buttons = document.getElementById('options-container').querySelectorAll('button');
+                buttons.forEach(b => {
+                    b.disabled = true;
+                    if (b.dataset.value === q.answer) {
+                        b.classList.remove('bg-sky-100', 'border-sky-300', 'text-sky-800');
+                        b.classList.add('bg-emerald-400', 'border-emerald-500', 'text-white');
+                    } else if (b === btnElement && !isCorrect) {
+                        b.classList.remove('bg-sky-100', 'border-sky-300', 'text-sky-800');
+                        b.classList.add('bg-red-400', 'border-red-500', 'text-white');
+                    }
+                });
+
+                if (isCorrect) {
+                    this.score++;
+                    this.updateScoreDisplay();
+                    this.showFeedback(true, "Super !", "Tu as trouvé la bonne fraction.");
+                } else {
+                    this.showFeedback(false, "Presque !", q.hint);
+                }
+            },
+
+            showFeedback(isCorrect, title, text) {
+                const fbContainer = document.getElementById('feedback-container');
+                const fbIcon = document.getElementById('feedback-icon');
+                const fbTitle = document.getElementById('feedback-title');
+                const fbText = document.getElementById('feedback-text');
+
+                fbContainer.classList.remove('hidden', 'bg-emerald-100', 'border-emerald-300', 'text-emerald-800', 'bg-amber-100', 'border-amber-300', 'text-amber-800');
+                void fbContainer.offsetWidth; 
+                fbContainer.classList.add('animate-pop');
+
+                if (isCorrect) {
+                    fbContainer.classList.add('bg-emerald-100', 'border-emerald-400', 'text-emerald-900');
+                    fbIcon.innerText = "⭐🤩⭐";
+                } else {
+                    fbContainer.classList.add('bg-amber-100', 'border-amber-400', 'text-amber-900');
+                    fbIcon.innerText = "💪🤔";
+                }
+
+                fbTitle.innerText = title;
+                fbText.innerHTML = this.formatTextWithFractions(text); 
+                fbContainer.classList.remove('hidden');
+                
+                setTimeout(() => document.getElementById('next-btn').focus(), 100);
+            },
+
+            updateScoreDisplay() {
+                document.getElementById('score-display').innerText = this.score;
+            },
+
+            nextQuestion() {
+                this.currentQuestionIndex++;
+                if (this.currentQuestionIndex < this.sessionQuestions.length) {
+                    this.renderQuestion();
+                } else {
+                    this.finishQuiz();
+                }
+            },
+
+            finishQuiz() {
+                this.saveScore();
+                document.getElementById('end-name').innerText = this.studentName;
+                document.getElementById('final-score').innerText = this.score;
+                // Met à jour dynamiquement le score max selon la longueur du quiz
+                document.getElementById('final-total').innerText = this.sessionQuestions.length;
+                
+                const emojiElement = document.getElementById('end-emoji');
+                if (this.score === this.sessionQuestions.length) {
+                    emojiElement.innerText = "🏆🥇🥳";
+                } else if (this.score >= this.sessionQuestions.length / 2) {
+                    emojiElement.innerText = "👍😃";
+                } else {
+                    emojiElement.innerText = "💪😊";
+                }
+
+                this.showScreen('screen-end');
+            },
+
+            // --- ESPACE PROFESSEUR ---
+            getStorageKey() {
+                return 'fractionAppScores_CE1';
+            },
+
+            saveScore() {
+                try {
+                    const key = this.getStorageKey();
+                    let records = JSON.parse(localStorage.getItem(key)) || [];
+                    records.push({
+                        name: this.studentName,
+                        level: this.currentDifficulty,
+                        score: this.score,
+                        total: this.sessionQuestions.length,
+                        date: new Date().toLocaleDateString('fr-FR', { hour: '2-digit', minute:'2-digit' }),
+                        timestamp: Date.now()
+                    });
+                    localStorage.setItem(key, JSON.stringify(records));
+                } catch (e) {
+                    console.error("Erreur de sauvegarde locale:", e);
+                }
+            },
+
+            closeModal() {
+                document.getElementById('modal-container').classList.add('hidden');
+                document.getElementById('modal-login').classList.add('hidden');
+                document.getElementById('modal-alert').classList.add('hidden');
+                document.getElementById('modal-confirm').classList.add('hidden');
+                document.getElementById('modal-pin-input').value = "";
+            },
+
+            showTeacherLogin() {
+                const hint = localStorage.getItem('fractionAppHint_CE1') || "Aucun";
+                document.getElementById('modal-login-hint').innerText = `Indice : ${hint}`;
+                document.getElementById('modal-container').classList.remove('hidden');
+                document.getElementById('modal-login').classList.remove('hidden');
+                document.getElementById('modal-pin-input').focus();
+            },
+
+            verifyLogin() {
+                const input = document.getElementById('modal-pin-input').value;
+                const savedPin = localStorage.getItem('fractionAppPin_CE1');
+                
+                if (input === savedPin) {
+                    this.closeModal();
+                    this.renderTeacherDashboard();
+                    this.showScreen('screen-teacher');
+                } else {
+                    this.closeModal();
+                    setTimeout(() => { this.customAlert("Erreur", "Code incorrect."); }, 100);
+                }
+            },
+
+            customAlert(title, message) {
+                document.getElementById('modal-alert-title').innerText = title;
+                document.getElementById('modal-alert-message').innerText = message;
+                document.getElementById('modal-alert-icon').innerText = title === "Erreur" ? "❌" : "⚠️";
+                document.getElementById('modal-container').classList.remove('hidden');
+                document.getElementById('modal-alert').classList.remove('hidden');
+            },
+
+            customConfirm(title, message, callback) {
+                document.getElementById('modal-confirm-title').innerText = title;
+                document.getElementById('modal-confirm-message').innerText = message;
+                const btn = document.getElementById('modal-confirm-btn');
+                const newBtn = btn.cloneNode(true);
+                btn.parentNode.replaceChild(newBtn, btn);
+                
+                newBtn.addEventListener('click', () => {
+                    this.closeModal();
+                    callback();
+                });
+                document.getElementById('modal-container').classList.remove('hidden');
+                document.getElementById('modal-confirm').classList.remove('hidden');
+            },
+
+            renderTeacherDashboard() {
+                const key = this.getStorageKey();
+                const listEl = document.getElementById('student-scores-list');
+                const noDataMsg = document.getElementById('no-data-msg');
+                listEl.innerHTML = '';
+                
+                try {
+                    let records = JSON.parse(localStorage.getItem(key)) || [];
+                    const now = Date.now();
+                    const limite48h = 48 * 60 * 60 * 1000; 
+                    
+                    const recordsFiltres = records.filter(record => {
+                        if (!record.timestamp) return false;
+                        return (now - record.timestamp) <= limite48h;
+                    });
+
+                    if (recordsFiltres.length !== records.length) {
+                        localStorage.setItem(key, JSON.stringify(recordsFiltres));
+                        records = recordsFiltres;
+                    }
+
+                    if (records.length === 0) {
+                        noDataMsg.classList.remove('hidden');
+                    } else {
+                        noDataMsg.classList.add('hidden');
+                        records.reverse().forEach(record => {
+                            let badgeColor = "bg-amber-100 text-amber-700";
+                            if(record.level === "Facile") badgeColor = "bg-emerald-100 text-emerald-700";
+                            if(record.level === "Difficile") badgeColor = "bg-red-100 text-red-700";
+
+                            const tr = document.createElement('tr');
+                            tr.className = "border-b border-gray-100 last:border-0";
+                            tr.innerHTML = `
+                                <td class="py-3 capitalize">${record.name}</td>
+                                <td class="py-3"><span class="${badgeColor} text-xs font-bold px-2 py-1 rounded-full">${record.level || 'Normal'}</span></td>
+                                <td class="py-3 text-sm text-gray-400">${record.date}</td>
+                                <td class="py-3 text-right text-lg">
+                                    <span class="${record.score >= (record.total/2) ? 'text-emerald-500' : 'text-amber-500'} font-black">
+                                        ${record.score}
+                                    </span>
+                                    <span class="text-gray-400 text-sm">/${record.total}</span>
+                                </td>
+                            `;
+                            listEl.appendChild(tr);
+                        });
+                    }
+                } catch(e) {
+                    noDataMsg.classList.remove('hidden');
+                    noDataMsg.innerText = "Erreur de lecture des données.";
+                }
+            },
+
+            clearScores() {
+                this.customConfirm(
+                    "Effacer les résultats ?",
+                    "Cette action va effacer définitivement les scores de tous les élèves enregistrés sur cet ordinateur.",
+                    () => {
+                        try {
+                            localStorage.removeItem(this.getStorageKey());
+                            this.renderTeacherDashboard();
+                        } catch(e) { console.error(e); }
+                    }
+                );
+            },
+
+            exportToCSV() {
+                try {
+                    const key = this.getStorageKey();
+                    let records = JSON.parse(localStorage.getItem(key)) || [];
+                    if (records.length === 0) {
+                        this.customAlert("Rien à exporter", "Aucun score enregistré pour le moment.");
+                        return;
+                    }
+                    let csvContent = "data:text/csv;charset=utf-8,\uFEFF"; 
+                    csvContent += "Eleve;Niveau;Date;Score;Total\n";
+
+                    records.reverse().forEach(record => {
+                        const cleanName = record.name.replace(/;/g, ' '); 
+                        const niveau = record.level || 'Normal';
+                        csvContent += `${cleanName};${niveau};${record.date};${record.score};${record.total}\n`;
+                    });
+
+                    const encodedUri = encodeURI(csvContent);
+                    const link = document.createElement("a");
+                    link.setAttribute("href", encodedUri);
+                    const dateStr = new Date().toISOString().split('T')[0];
+                    link.setAttribute("download", `scores_fractions_ce1_${dateStr}.csv`);
+                    
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                } catch (e) {
+                    console.error(e);
+                    this.customAlert("Erreur", "Un problème est survenu lors de l'exportation.");
+                }
+            }
+        };
+
+        window.onload = () => app.init();
+    </script>
+</body>
+</html>
